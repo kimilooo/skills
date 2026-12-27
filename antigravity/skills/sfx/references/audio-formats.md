@@ -66,11 +66,12 @@ ffmpeg -v error -i in.mp3 -af "volume=${G}dB,silenceremove=start_periods=1:start
 
 **Loops** (one fixed gain for the whole file, to the ambience target, with no trimming and no fades).
 Do not run `loudnorm` as the filter here: it changes the gain over time, so the end no longer matches the
-start and the loop jumps each time it repeats.
+start and the loop jumps each time it repeats. If integrated loudness is not measurable (for example,
+a silent or very short clip), do not amplify it; only attenuate if a finite true peak exceeds the limit.
 
 ```bash
 M=$(ffmpeg -hide_banner -i in.mp3 -af loudnorm=print_format=summary -f null - 2>&1 | awk '/Input Integrated/{i=$3} /Input True Peak/{p=$4} END{print i, p}')
-G=$(python3 -c "i, p = map(float, '$M'.split()); print(round(min(-26 - i, -3 - p), 1))")
+G=$(python3 -c "import math; i, p = map(float, '$M'.split()); print(round(min(-26 - i, -3 - p) if math.isfinite(i) and math.isfinite(p) else min(0, -3 - p) if math.isfinite(p) else 0, 1))")
 ffmpeg -v error -i in.mp3 -af "volume=${G}dB" -ar 44100 -c:a libmp3lame -b:a 160k amb_loop.mp3
 ```
 

@@ -40,8 +40,20 @@ def check(doc, volume):
             f"{doc}: {loudness} LUFS, {peak} dBTP"
 
 
+def check_silence(doc):
+    block = re.search(r"\*\*Loops\*\*.*?```bash\n(.*?)```", doc.read_text(), re.S)
+    assert block, f"{doc}: no loop command"
+    with tempfile.TemporaryDirectory() as tmp:
+        ffmpeg(tmp, "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", "1", "-c:a", "libmp3lame", "in.mp3")
+        subprocess.run(["bash", "-euo", "pipefail", "-c", block[1]], cwd=tmp, check=True)
+        samples = subprocess.run(["ffmpeg", "-v", "error", "-i", "amb_loop.mp3", "-f", "s16le", "-"],
+                                 cwd=tmp, check=True, capture_output=True).stdout
+        assert len(samples) == 44100 * 2 and not any(samples), f"{doc}: silence or duration changed"
+
+
 for base in ("skills", "antigravity/skills"):
     for skill in ("sfx", "voiceover"):
         for volume in (0.05, 0.8):
             check(ROOT / base / skill / "references/audio-formats.md", volume)
+        check_silence(ROOT / base / skill / "references/audio-formats.md")
 print("ambience loop command: ok")

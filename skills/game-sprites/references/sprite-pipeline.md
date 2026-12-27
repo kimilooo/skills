@@ -59,7 +59,10 @@ def keyed(r, g, b):
 paths = sorted(glob.glob(sys.argv[1] + "/*.png"))
 frames = []
 for p in paths:
-    im = Image.open(p).convert("RGBA")
+    with Image.open(p) as source:
+        im = source.convert("RGBA")
+    if frames and im.size != frames[0].size:
+        raise ValueError("all frames must share the same canvas size before keying")
     im.putdata([(r, g, b, 0 if keyed(r, g, b) else a) for r, g, b, a in im.getdata()])
     frames.append(im)
 boxes = [f.getbbox() for f in frames if f.getbbox()]
@@ -71,6 +74,7 @@ for i, f in enumerate(frames):
     f.crop(box).save(f"{sys.argv[2]}/frame_{i:02d}.png")
 ```
 
+Use frames with the same original canvas dimensions; resize or align them before keying if they differ.
 The shared box keeps the feet on the same line (bottom anchor) and the body centred. The `spill` test
 removes the pink edge pixels a magenta key leaves, or the green ones when `key` is (0, 255, 0).
 Look at the result on a checkerboard at 4x or more: if a fringe remains, raise `tol`, or run

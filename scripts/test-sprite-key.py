@@ -61,6 +61,18 @@ class Key(unittest.TestCase):
         with Image.open(self.dir / "out/walk/frame_00.png") as out:
             self.assertEqual(out.getpixel((0, 0)), (30, 180, 60, 255))
 
+    def test_mixed_canvas_sizes_are_refused_before_writing_output(self):
+        from PIL import Image
+
+        self.frame((255, 0, 255))
+        second = Image.new("RGB", (32, 64), (255, 0, 255))
+        second.paste(BODY, (20, 10, 30, 50))
+        second.save(self.dir / "frames/f_0002.png")
+        r = self.key()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("same canvas size", r.stderr)
+        self.assertFalse((self.dir / "out/walk").exists())
+
     def test_nothing_to_crop_is_explained(self):
         for name, background in (("no frames", None), ("blank frame", (255, 0, 255))):
             with self.subTest(name):
